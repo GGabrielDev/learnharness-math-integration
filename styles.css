@@ -1,0 +1,392 @@
+.lh-math-editor {
+  --lh-math-border: var(--color-border, #3f3f46);
+  --lh-math-surface: var(--color-background-subtle, #1f1f22);
+  --lh-math-foreground: var(--color-foreground, #f4f4f5);
+  --lh-math-muted: var(--color-foreground-muted, #a1a1aa);
+  --lh-math-primary: var(--color-primary, #60a5fa);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+  width: 100%;
+  min-width: 0;
+  color: var(--lh-math-foreground);
+}
+
+.lh-math-editor-shell { container-type: inline-size; }
+.lh-math-editor [hidden] { display: none !important; }
+
+@container (min-width: 640px) {
+  .lh-math-editor[data-keyboard-layout="side"][data-keyboard-open] {
+    grid-template-columns: minmax(0, 1fr) minmax(21rem, 52%);
+    align-items: start;
+  }
+  .lh-math-editor[data-keyboard-layout="side"][data-keyboard-open] .lh-math-editor__main { grid-column: 1; }
+  .lh-math-editor[data-keyboard-layout="side"][data-keyboard-open] .lh-math-editor__keyboard-host {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: 0.75rem;
+  }
+}
+
+.lh-math-editor__mathfield::part(virtual-keyboard-toggle) { display: none; }
+
+.lh-math-editor__keyboard-host {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: 0.55rem;
+  --keyboard-zindex: 10;
+  --keycap-height: 38px;
+  --keycap-gap: 4px;
+  --keycap-font-size: clamp(12px, 4cqw, 20px);
+}
+
+/* MathLive 0.111.4 positions its plate outside normal flow by default, even
+   with a custom container. Reserve real dock height without a body overlay.
+   Scoped to our keyboard host; test these classes on MathLive upgrades. */
+.lh-math-editor__keyboard-host > .ML__keyboard { height: auto; }
+.lh-math-editor__keyboard-host > .ML__keyboard.is-visible > .MLK__backdrop {
+  position: relative;
+  bottom: auto;
+  height: auto;
+  transform: none;
+}
+.lh-math-editor__keyboard-host .MLK__plate { position: relative; top: auto; }
+
+.lh-math-editor__legend { grid-column: 1 / -1; }
+
+.lh-math-editor__fallback-notice {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--lh-math-border);
+  border-radius: 0.4rem;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.lh-math-editor__main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.lh-math-editor__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.lh-math-editor__toolbar-button,
+.lh-math-editor__layout-select,
+.lh-math-editor__add-step,
+.lh-math-editor__remove-step {
+  border: 1px solid var(--lh-math-border);
+  border-radius: 0.4rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+  padding: 0.35rem 0.55rem;
+}
+
+.lh-math-editor__toolbar-button:hover,
+.lh-math-editor__layout-select:hover,
+.lh-math-editor__add-step:hover,
+.lh-math-editor__remove-step:hover {
+  background: color-mix(in srgb, var(--lh-math-primary) 12%, transparent);
+}
+
+.lh-math-editor__toolbar-button:focus-visible,
+.lh-math-editor__layout-select:focus-visible,
+.lh-math-editor__add-step:focus-visible,
+.lh-math-editor__remove-step:focus-visible {
+  outline: 2px solid var(--lh-math-primary);
+  outline-offset: 2px;
+}
+
+.lh-math-editor__toolbar-button:disabled,
+.lh-math-editor__layout-select:disabled,
+.lh-math-editor__add-step:disabled,
+.lh-math-editor__remove-step:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.lh-math-editor__layout-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--lh-math-muted);
+  font-size: 0.75rem;
+  margin-left: auto;
+}
+
+.lh-math-editor__layout-select {
+  padding-block: 0.28rem;
+}
+
+.lh-math-editor__label {
+  color: var(--lh-math-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.lh-math-editor__mathfield,
+.lh-math-editor__textarea,
+.lh-math-editor__step {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--lh-math-border);
+  border-radius: 0.55rem;
+  background: var(--lh-math-surface);
+  color: var(--lh-math-foreground);
+}
+
+.lh-math-editor__mathfield {
+  display: block;
+  min-height: 3.25rem;
+  padding: 0.72rem 0.8rem;
+  font-size: 1.25rem;
+  overflow-x: auto;
+}
+
+.lh-math-editor__textarea,
+.lh-math-editor__step {
+  min-height: 3.25rem;
+  padding: 0.72rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.lh-math-editor__mathfield:focus,
+.lh-math-editor__textarea:focus,
+.lh-math-editor__step:focus {
+  outline: none;
+  border-color: var(--lh-math-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--lh-math-primary) 25%, transparent);
+}
+
+.lh-math-editor__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.lh-math-editor__step-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.45rem;
+}
+
+.lh-math-editor__step-number {
+  color: var(--lh-math-muted);
+  font-size: 0.75rem;
+  min-width: 3.6rem;
+  padding-top: 0.8rem;
+}
+
+.lh-math-editor__step-row .lh-math-editor__mathfield {
+  min-height: 2.7rem;
+  font-size: 1.05rem;
+  padding: 0.5rem 0.65rem;
+}
+
+.lh-math-editor__step-row .lh-math-editor__step {
+  min-height: 2.7rem;
+}
+
+.lh-math-editor__keyboard-host math-virtual-keyboard {
+  max-width: 100%;
+}
+
+.lh-math-editor__legend {
+  border: 1px solid var(--lh-math-border);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--lh-math-surface) 88%, transparent);
+  color: var(--lh-math-muted);
+  font-size: 0.76rem;
+  padding: 0.55rem 0.7rem;
+}
+
+.lh-math-editor__legend strong {
+  color: var(--lh-math-foreground);
+}
+
+.lh-math-editor__legend ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  overflow-wrap: anywhere;
+  gap: 0.25rem 0.8rem;
+  list-style: none;
+  margin: 0.45rem 0 0;
+  padding: 0;
+}
+
+.lh-math-editor__confidence-row,
+.lh-math-answered__confidence {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  color: var(--lh-math-muted);
+  font-size: 0.75rem;
+}
+.lh-math-editor__confidence-label { flex: 0 0 auto; text-transform: uppercase; font-weight: 600; letter-spacing: 0.04em; }
+.lh-math-editor__confidence-track { position: relative; min-width: 8rem; flex: 1; height: 1.25rem; }
+.lh-math-editor__confidence-rail,
+.lh-math-answered__confidence-rail {
+  position: absolute;
+  top: 50%;
+  left: 0.5rem;
+  right: 0.5rem;
+  height: 0.375rem;
+  transform: translateY(-50%);
+  border: 1px solid var(--lh-math-border);
+  border-radius: 999px;
+  background-color: var(--lh-math-background, transparent);
+  background-image: linear-gradient(90deg, var(--lh-confidence-color, #eab308) 0%, var(--lh-confidence-color, #eab308) var(--lh-confidence, 50%), transparent var(--lh-confidence, 50%), transparent 100%), linear-gradient(90deg, transparent 29.7%, color-mix(in oklab, currentColor 35%, transparent) 29.7%, color-mix(in oklab, currentColor 35%, transparent) 30.3%, transparent 30.3%, transparent 49.7%, color-mix(in oklab, currentColor 35%, transparent) 49.7%, color-mix(in oklab, currentColor 35%, transparent) 50.3%, transparent 50.3%, transparent 69.7%, color-mix(in oklab, currentColor 35%, transparent) 69.7%, color-mix(in oklab, currentColor 35%, transparent) 70.3%, transparent 70.3%, transparent 89.7%, color-mix(in oklab, currentColor 35%, transparent) 89.7%, color-mix(in oklab, currentColor 35%, transparent) 90.3%, transparent 90.3%);
+  background-size: 100% 100%, 1px 100%, 1px 100%, 1px 100%, 1px 100%;
+  background-position: 0 0, 30% 0, 50% 0, 70% 0, 90% 0;
+  background-repeat: no-repeat;
+}
+.lh-math-editor__confidence-slider {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 1.25rem;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  color: var(--lh-confidence-color, #eab308);
+  cursor: pointer;
+}
+.lh-math-editor__confidence-slider::-webkit-slider-runnable-track { height: 1.25rem; background: transparent; }
+.lh-math-editor__confidence-slider::-webkit-slider-thumb { width: 1rem; height: 1rem; margin-top: .125rem; appearance: none; border: 0; border-radius: 999px; background: currentColor; }
+.lh-math-editor__confidence-slider::-moz-range-track { height: 1.25rem; background: transparent; }
+.lh-math-editor__confidence-slider::-moz-range-thumb { width: 1rem; height: 1rem; appearance: none; border: 0; border-radius: 999px; background: currentColor; }
+.lh-math-editor__confidence-slider:focus-visible { outline: 2px solid var(--lh-math-primary); outline-offset: 2px; }
+.lh-math-editor__confidence-value,
+.lh-math-answered__confidence > span:last-child { width: 4ch; flex: 0 0 auto; text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.lh-math-answered__confidence { margin-top: 0.25rem; }
+.lh-math-answered__confidence-rail { position: relative; flex: 1; left: auto; right: auto; top: auto; transform: none; }
+
+.lh-math-answered {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+.lh-math-answered__latex {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.4rem;
+  background: var(--lh-math-surface);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.9rem;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.lh-math-answered__steps {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.lh-math-grading-badge {
+  display: inline-block;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 0.35rem;
+  text-transform: uppercase;
+}
+
+.lh-math-grading-badge[data-verdict="correct"] { background: rgba(34, 197, 94, 0.15); color: #4ade80; }
+.lh-math-grading-badge[data-verdict="incorrect"] { background: rgba(239, 68, 68, 0.15); color: #f87171; }
+.lh-math-grading-badge[data-verdict="needs_review"],
+.lh-math-grading-badge[data-verdict="indeterminate"] { background: rgba(234, 179, 8, 0.15); color: #facc15; }
+.lh-math-grading-badge[data-verdict="rejected"],
+.lh-math-grading-badge[data-verdict="error"] { background: rgba(168, 85, 247, 0.15); color: #c084fc; }
+
+.lh-math-grading-feedback {
+  color: var(--lh-math-muted);
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+@container (max-width: 440px) {
+  .lh-math-editor__layout-label { margin-left: 0; width: 100%; }
+  .lh-math-editor__layout-select { flex: 1; }
+  .lh-math-editor__step-row { grid-template-columns: minmax(0, 1fr); }
+  .lh-math-editor__step-number { padding-top: 0; }
+  .lh-math-editor__remove-step { justify-self: start; }
+}
+
+@media (forced-colors: active) {
+  .lh-math-editor__mathfield:focus,
+  .lh-math-editor__textarea:focus {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lh-math-editor *, .lh-math-editor *::before, .lh-math-editor *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+}
+
+.lh-math-keyboard-host--floating {
+  position: fixed;
+  width: min(90vw, 480px);
+  max-height: min(80vh, 34rem);
+  overflow: auto;
+  border: 1px solid var(--lh-math-border);
+  border-radius: 0.55rem;
+  background: var(--lh-math-surface);
+  box-shadow: 0 12px 36px rgb(0 0 0 / 35%);
+}
+.lh-math-floating-handle {
+  min-height: 1.5rem;
+  padding: 0.2rem 0.55rem;
+  color: var(--lh-math-muted);
+  cursor: move;
+  user-select: none;
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--lh-math-border);
+}
+.lh-math-floating-handle:focus-visible { outline: 2px solid var(--lh-math-primary); outline-offset: -2px; }
+
+
+   bounded to the viewport and never covers the sidebar because its geometry
+   is computed from the question root's available margin. */
+.lh-math-keyboard-host--portal { overflow: auto; max-height: min(70vh, 34rem); border: 1px solid var(--lh-math-border); background: var(--lh-math-surface); box-shadow: 0 8px 24px rgb(0 0 0 / 24%); }
+@media (max-width: 900px) { .lh-math-keyboard-host--portal { position: static !important; width: 100% !important; max-width: 100% !important; max-height: none; } }
+
+/* Side mode portals only the keyboard out of the host dock's overflow clip.
+   Its JS geometry is bounded to the viewport margin beside the editor. */
+.lh-math-keyboard-host--portal {
+  overflow: auto;
+  max-height: min(70vh, 34rem);
+  border: 1px solid var(--lh-math-border, #3f3f46);
+  background: var(--lh-math-surface, #1f1f22);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 24%);
+}
+@media (max-width: 900px) {
+  .lh-math-keyboard-host--portal {
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none;
+  }
+}

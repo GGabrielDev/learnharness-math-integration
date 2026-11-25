@@ -1,0 +1,30 @@
+{
+  "name": "learnharness-math-integration",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "validate-package": "node scripts/validate-package.mjs",
+    "check-sdk": "node scripts/sdk-check.mjs",
+    "release-check": "npm run check-sdk && npm run typecheck && npm test && npm run build && npm run validate-package",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-agent-core": "^1.5.2",
+    "@earendil-works/pi-ai": "^1.5.2",
+    "@modelcontextprotocol/sdk": "^1.32.1",
+    "@types/node": "24.13.3",
+    "esbuild": "0.28.2",
+    "learnharness-plugin-api": "file:.sdk",
+    "tsx": "4.23.12",
+    "typebox": "^1.4.7",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@cortex-js/compute-engine": "0.170.0",
+    "mathlive": "0.111.4"
+  }
+}

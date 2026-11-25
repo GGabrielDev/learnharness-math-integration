@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LearnHarness — Math formula questions</title>
+<link rel="stylesheet" href="/styles.css">
+<style>
+  :root { color-scheme: dark; --color-background: #141414; --color-background-subtle: #222222; --color-foreground: #e6e6e6; --color-foreground-muted: #a6a6a6; --color-primary: #e6e6e6; --color-border: #434343; --card: #1c1c1c; --mono: ui-monospace, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--color-background); color: var(--color-foreground); font: 16px/1.45 system-ui, sans-serif; }
+  .app { display: grid; grid-template-columns: 264px minmax(0, 1fr); min-height: 100vh; }
+  aside { border-right: 1px solid #343434; padding: 28px 16px; }
+  .wordmark { margin: 0 8px 38px; font: 25px Georgia, serif; }
+  .eyebrow { color: var(--color-foreground-muted); font: 12px/1.4 var(--mono); letter-spacing: .085em; text-transform: uppercase; }
+  .sidebar-label { margin: 0 8px 12px; }
+  .session { border: 1px solid #393939; border-radius: 8px; background: #232323; padding: 12px; font-size: 14px; }
+  .session small { display: block; color: var(--color-foreground-muted); margin-top: 3px; }
+  header { height: 82px; border-bottom: 1px solid #343434; display: flex; align-items: center; justify-content: space-between; padding: 0 36px; }
+  h1 { margin: 0; font: 32px/1.2 Georgia, serif; }
+  .scene { width: min(740px, calc(100% - 48px)); margin: 112px auto 45px; }
+  .context { margin-bottom: 26px; color: var(--color-foreground-muted); }
+  .context p { margin: 8px 0 0; line-height: 1.55; }
+  .card { background: var(--card); border: 1px solid var(--color-border); border-radius: 16px; overflow: hidden; }
+  .body { padding: 22px 24px 18px; }
+  body[data-scene="derivation"] #editor { margin-inline: -16px; }
+  .question { margin: 7px 0 20px; font-size: 19px; line-height: 1.45; }
+  .question i { font-family: Georgia, serif; }
+  footer { padding: 15px 18px; border-top: 1px solid #343434; }
+  .thinking { background: #191919; border: 1px solid #3b3b3b; border-radius: 10px; padding: 10px 12px; }
+  .thinking p { margin: 5px 0 9px; color: var(--color-foreground-muted); font-size: 14px; }
+  .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .actions small { color: var(--color-foreground-muted); font: 12px var(--mono); }
+  #submit { background: var(--color-primary); color: var(--color-background); border: 0; border-radius: 7px; padding: 9px 13px; font: 13px var(--mono); }
+  #submit:disabled { opacity: .55; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside aria-label="Example session sidebar">
+    <p class="wordmark">LearnHarness</p>
+    <p class="eyebrow sidebar-label">Teaching sessions</p>
+    <div class="session"><span id="session-name"></span><small>Algebra · Teaching</small></div>
+  </aside>
+  <main>
+    <header><h1 id="title"></h1><span class="eyebrow">Teaching</span></header>
+    <section class="scene" aria-label="Example math question">
+      <div class="context"><div class="eyebrow" id="topic"></div><p id="context"></p></div>
+      <article class="card">
+        <div class="body">
+          <div class="eyebrow">Math formula question</div>
+          <p class="question" id="question"></p>
+          <div id="editor"></div>
+        </div>
+        <footer>
+          <div class="thinking">
+            <div class="eyebrow">Your thinking</div>
+            <p>Explain your reasoning, if useful.</p>
+            <div class="actions"><small>↵ submits · ⇧↵ newline</small><button id="submit" disabled>Submit answer</button></div>
+          </div>
+        </footer>
+      </article>
+    </section>
+  </main>
+</div>
+<script type="module">
+  import { activate } from '/main.js';
+
+  const scenes = {
+    formula: {
+      title: 'Algebra · Equivalent expressions', sidebar: 'Equivalent expressions', topic: 'Writing an expression',
+      context: 'The distributive property lets you write the same expression in expanded or factored form.',
+      question: 'Write an expression equivalent to <i>2x + 2</i>.',
+      payload: { mode: 'formula', expected: { latex: '2x+2' } },
+      answer: { mode: 'formula', latex: '2(x+1)', confidence: 90 },
+    },
+    derivation: {
+      title: 'Algebra · Linear equations', sidebar: 'Linear equations', topic: 'Showing your work',
+      context: 'Keep both sides balanced by applying the same operation to each side.',
+      question: 'Solve <i>2x + 3 = 9</i> and show the steps of your derivation.',
+      payload: { mode: 'derivation', expected: { latex: 'x=3' }, grading: { allowFinalStepAsResult: true } },
+      answer: { mode: 'derivation', latex: '', steps: [{ latex: '2x+3=9' }, { latex: '2x=6' }, { latex: 'x=3' }], confidence: 100 },
+    },
+    notation: {
+      title: 'Algebra · Rational expressions', sidebar: 'Rational expressions', topic: 'Entering a fraction',
+      context: 'Fractions and powers can be entered with the virtual keyboard or typed directly as LaTeX.',
+      question: 'Write the ratio of <i>x² + 1</i> to <i>x + 1</i> as a single fraction.',
+      payload: { mode: 'formula', expected: { latex: String.raw`\frac{x^2+1}{x+1}` } },
+      answer: { mode: 'formula', latex: String.raw`\frac{x^2+1}{x+1}`, confidence: 70 },
+    },
+  };
+  const sceneId = new URL(location.href).searchParams.get('scene');
+  const scene = scenes[sceneId];
+  document.body.dataset.scene = sceneId;
+  for (const [key, id] of [['title','title'], ['sidebar','session-name'], ['topic','topic'], ['context','context']]) {
+    document.getElementById(id).textContent = scene[key];
+  }
+  // All question HTML is literal sample content defined above, never learner input.
+  document.getElementById('question').innerHTML = scene.question;
+  let renderer;
+  activate({ registerQuestionRenderer(value) { renderer = value; return () => {}; } });
+  window.previewHandle = await renderer.mountAnswerEditor(document.getElementById('editor'), {
+    input: { question: document.getElementById('question').textContent, payload: scene.payload },
+    chatId: 'visual-preview', questionId: 'visual-preview', variant: 'teach', contractVersion: 1,
+    active: true, signal: new AbortController().signal,
+    answer: { status: 'ready', value: scene.answer },
+    onChange(state) {
+      window.previewAnswer = state;
+      document.getElementById('submit').disabled = state.status !== 'ready';
+    },
+  });
+</script>
+</body>
+</html>
