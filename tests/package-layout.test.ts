@@ -13,7 +13,7 @@ test("generated package contains the allowlisted MathLive asset layout", () => {
   execFileSync(process.execPath, [path.join(root, "scripts/validate-package.mjs"), root, dist], { cwd: root, stdio: "pipe" });
   const manifest = JSON.parse(readFileSync(path.join(dist, "manifest.json"), "utf8"));
   assert.equal(manifest.id, "math-formula");
-  assert.equal(manifest.version, "0.1.0");
+  assert.equal(manifest.version, "0.2.1");
   assert.equal(existsSync(path.join(dist, "assets/mathlive/LICENSE.txt")), true);
   assert.equal(existsSync(path.join(dist, "THIRD-PARTY.md")), true);
 });
