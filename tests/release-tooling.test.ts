@@ -34,8 +34,8 @@ test("SDK check accepts a concrete generated SDK shape", () => {
   assert.match(run(directory), /Validated exact LearnHarness plugin SDK 1\.0\.0/);
 });
 
-test("package manifest is the 0.2.0 math-formula package", () => {
+test("package manifest is the 0.2.1 math-formula package", () => {
   const manifest = JSON.parse(readFileSync(path.join(root, "manifest.json"), "utf8"));
   assert.equal(manifest.id, "math-formula");
-  assert.equal(manifest.version, "0.2.0");
+  assert.equal(manifest.version, "0.2.1");
 });

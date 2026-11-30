@@ -326,25 +326,25 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
   const confidenceInput = doc.createElement("input");
   confidenceInput.type = "range";
   confidenceInput.min = "0";
-  confidenceInput.max = String(CONFIDENCE_STOPS.length - 1);
+  confidenceInput.max = "100";
   confidenceInput.step = "1";
   confidenceInput.className = "lh-math-editor__confidence-slider";
   confidenceInput.setAttribute("aria-label", "Confidence — the probability your formula answer is correct");
   const confidenceValue = doc.createElement("span");
   confidenceValue.className = "lh-math-editor__confidence-value";
   const syncConfidence = () => {
-    confidenceInput.value = String(confidenceIndex);
     const value = CONFIDENCE_STOPS[confidenceIndex] ?? 50;
+    confidenceInput.value = String(value);
     confidenceValue.textContent = `${value}%`;
     confidenceInput.setAttribute("aria-valuetext", `${value} percent`);
     confidenceRail.style.setProperty("--lh-confidence", `${value}%`);
     const color = CONFIDENCE_COLORS[confidenceIndex] ?? CONFIDENCE_COLORS[DEFAULT_CONFIDENCE_INDEX];
-    confidenceRail.style.setProperty("--lh-confidence-color", color);
     Object.assign(confidenceRail.style, confidenceRailPaint(value, color));
     confidenceInput.style.setProperty("--lh-confidence-color", color);
   };
   confidenceInput.addEventListener("input", () => {
-    confidenceIndex = Math.max(0, Math.min(CONFIDENCE_STOPS.length - 1, Number(confidenceInput.value)));
+    const requested = Number(confidenceInput.value);
+    confidenceIndex = CONFIDENCE_STOPS.reduce((best, stop, index) => Math.abs(stop - requested) < Math.abs(CONFIDENCE_STOPS[best]! - requested) ? index : best, DEFAULT_CONFIDENCE_INDEX);
     syncConfidence();
     publish();
   });
@@ -707,6 +707,7 @@ export function mountAnswered(
   root.append(codeBox);
   const confidence: number = typeof context.answer.confidence === "number" ? Math.max(0, Math.min(100, context.answer.confidence)) : 50;
   const confidenceRow = doc.createElement("div");
+  confidenceRow.className = "lh-math-answered__confidence";
   confidenceRow.setAttribute("aria-label", `Confidence: ${Math.round(confidence)} percent`);
   const confidenceLabel = doc.createElement("span");
   confidenceLabel.textContent = "Confidence";
