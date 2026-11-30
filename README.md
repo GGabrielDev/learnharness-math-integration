@@ -108,22 +108,27 @@ npm run release-check
 This runs the SDK check, typecheck, tests, build, and generated-package validation. Do not copy `.sdk/`, source files, `node_modules/`, or test files into LearnHarness; install only the generated `dist/` directory.
 
 
-`npm run build` validates the generated `dist/` package and refuses missing entrypoints, symlinks, missing MathLive fonts, missing bundled license/notice files, malformed manifest metadata, or a version other than `0.1.0`. The generated package is the only directory to install; do not copy `node_modules/`, `.sdk/`, source files, or plugin data.
+`npm run build` validates the generated `dist/` package and refuses missing entrypoints, symlinks, missing MathLive fonts, missing bundled license/notice files, malformed manifest metadata, or a version other than `0.2.0`. The generated package is the only directory to install; do not copy `node_modules/`, `.sdk/`, source files, or plugin data.
 
 
-To install this plugin into a local LearnHarness instance:
+`dist/` is the only directory LearnHarness loads. Do not rename the repository. Build it, then copy the generated package as follows:
 
-1. Build the project:
-   ```sh
-   npm run build
-   ```
-2. Copy the resulting `dist/` directory into your LearnHarness community plugins directory:
-   ```sh
-   mkdir -p "<learning_data>/plugins/math-formula"
-   cp -r dist "<learning_data>/plugins/math-formula/dist"
-   ```
-3. Restart LearnHarness or refresh plugins in **Settings → Community plugins**.
-4. Enable the **Math formula question** plugin.
+```sh
+cd /path/to/learnharness-math-integration
+npm install
+npm run build
+mkdir -p "$LH_DATA_DIR/plugins/math-formula"
+cp -a dist "$LH_DATA_DIR/plugins/math-formula/"
+```
+
+If `LH_DATA_DIR` is not set, use the app's configured learning-data directory (on a typical Linux installation this is `~/.config/LearnHarness/data`):
+
+```sh
+mkdir -p ~/.config/LearnHarness/data/plugins/math-formula
+cp -a dist ~/.config/LearnHarness/data/plugins/math-formula/
+```
+
+The final layout must be `.../data/plugins/math-formula/dist/manifest.json`. Refresh Community plugins or restart LearnHarness, then enable **Math formula questions**. Version 0.2.0 adds the `math_formula_problem` practice-mode tool. Practice-mode support is included but was not personally tested against a live LearnHarness practice session in this release.
 
 ---
 

@@ -35,7 +35,7 @@ for (const key of ["apiVersion", "id", "name", "version", "minAppVersion"]) {
 }
 if (manifest.apiVersion !== 1) fail("manifest.apiVersion must be 1");
 if (manifest.id !== "math-formula") fail("manifest.id must be math-formula");
-if (manifest.version !== "0.1.0") fail("manifest.version must remain 0.1.0 for this pre-release");
+if (manifest.version !== "0.2.0") fail("manifest.version must match the current release (0.2.0)");
 if (!/^\d+\.\d+\.\d+$/.test(manifest.minAppVersion)) fail("manifest.minAppVersion must be x.y.z");
 if (manifest.main !== "main.js" || manifest.backend !== "backend.cjs" || manifest.styles !== "styles.css") fail("manifest entry names are inconsistent");
 
