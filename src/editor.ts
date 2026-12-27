@@ -123,7 +123,8 @@ type FormulaInput = {
   dispose(): void;
 };
 
-function createFormulaInput(doc: Document, initial: string, placeholder: string, ctor?: typeof MathfieldElement): FormulaInput {
+/** Exported for DOM-level editor tests; not part of the plugin API. */
+export function createFormulaInput(doc: Document, initial: string, placeholder: string, ctor?: typeof MathfieldElement): FormulaInput {
   const element = doc.createElement("div");
   element.className = "lh-math-editor__field";
   const area = doc.createElement("textarea");
@@ -243,6 +244,20 @@ function addButton(doc: Document, label: string, className: string): HTMLButtonE
   return button;
 }
 
+type ArrowDirection = "left" | "right" | "up" | "down";
+
+function hasNavigationModifier(event: KeyboardEvent): boolean {
+  return event.altKey || event.ctrlKey || event.metaKey;
+}
+
+function arrowDirection(key: string): ArrowDirection | undefined {
+  if (key === "ArrowLeft") return "left";
+  if (key === "ArrowRight") return "right";
+  if (key === "ArrowUp") return "up";
+  if (key === "ArrowDown") return "down";
+  return undefined;
+}
+
 function appendLegend(doc: Document, root: HTMLElement, id: string, onInsert: (template: string) => void): { legend: HTMLElement; buttons: HTMLButtonElement[] } {
   const legend = doc.createElement("div");
   legend.className = "lh-math-editor__legend";
@@ -268,13 +283,14 @@ function appendLegend(doc: Document, root: HTMLElement, id: string, onInsert: (t
   }
   legend.append(title, list);
   legend.addEventListener("keydown", event => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (hasNavigationModifier(event)) return;
     const enabled = buttons.filter(button => !button.disabled);
     const current = enabled.indexOf(doc.activeElement as HTMLButtonElement);
     if (current < 0) return;
+    const direction = arrowDirection(event.key);
     let next = -1;
-    if (event.key === "ArrowDown" || event.key === "ArrowRight") next = (current + 1) % enabled.length;
-    else if (event.key === "ArrowUp" || event.key === "ArrowLeft") next = (current - 1 + enabled.length) % enabled.length;
+    if (direction === "down" || direction === "right") next = (current + 1) % enabled.length;
+    else if (direction === "up" || direction === "left") next = (current - 1 + enabled.length) % enabled.length;
     else if (event.key === "Home") next = 0;
     else if (event.key === "End") next = enabled.length - 1;
     if (next < 0) return;
@@ -361,6 +377,7 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
   let lastInput = finalInput;
   const trackFocus = (input: FormulaInput) => input.element.addEventListener("focusin", () => { lastInput = input; });
   trackFocus(finalInput);
+  const activeInput = () => inputs().includes(lastInput) ? lastInput : finalInput;
 
   const stepsLabel = doc.createElement("div");
   stepsLabel.className = "lh-math-editor__label";
@@ -426,7 +443,7 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
 
   function insertCommand(template: string): void {
     if (disposed || !activeState) return;
-    const target = inputs().includes(lastInput) ? lastInput : finalInput;
+    const target = activeInput();
     if (target.insert(template)) {
       target.focus();
       publish();
@@ -569,20 +586,15 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
       handle.className = "lh-math-floating-handle";
       handle.textContent = "Drag keyboard";
       handle.tabIndex = 0;
-      handle.setAttribute("role", "button");
+      handle.setAttribute("role", "group");
       handle.setAttribute("aria-label", "Move floating math keyboard");
-      handle.title = "Use the arrow keys to move the floating keyboard";
+      handle.title = "Use arrow keys to move the floating keyboard; Tab returns to the expression field";
       handle.addEventListener("keydown", event => {
-        if (disposed || event.altKey || event.ctrlKey || event.metaKey) return;
+        if (disposed || hasNavigationModifier(event)) return;
         if (event.key === "Escape") {
           if (event.stopPropagation) event.stopPropagation();
           event.preventDefault();
           closeKeyboard();
-          return;
-        }
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          event.stopPropagation();
           return;
         }
         if (event.key === "Tab" && !event.shiftKey) {
@@ -591,17 +603,15 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
           finalInput.focus();
           return;
         }
+        const direction = arrowDirection(event.key);
+        if (!direction) return;
         const step = event.shiftKey ? 48 : 16;
-        let dx = 0, dy = 0;
-        if (event.key === "ArrowLeft") dx = -step;
-        else if (event.key === "ArrowRight") dx = step;
-        else if (event.key === "ArrowUp") dy = -step;
-        else if (event.key === "ArrowDown") dy = step;
-        else return;
+        if (direction === "left") floatingPosition.left -= step;
+        else if (direction === "right") floatingPosition.left += step;
+        else if (direction === "up") floatingPosition.top -= step;
+        else floatingPosition.top += step;
         event.preventDefault();
         event.stopPropagation();
-        floatingPosition.left += dx;
-        floatingPosition.top += dy;
         clampFloatingKeyboard();
       });
       keyboardHost.prepend(handle);
@@ -643,7 +653,7 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
   }
   function focusLastInput() {
     if (disposed || !activeState) return;
-    (inputs().includes(lastInput) ? lastInput : finalInput).focus();
+    activeInput().focus();
   }
   function syncKeyboard() {
     const hadKeyboardFocus = !!doc.activeElement && keyboardHost.contains(doc.activeElement);
@@ -714,7 +724,8 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
       ownsKeyboard = true;
       keyboard.container = keyboardHost;
     }
-    (inputs().includes(lastInput) && lastInput.hasMathLive ? lastInput : finalInput).focus();
+    const target = activeInput();
+    (target.hasMathLive ? target : finalInput).focus();
     keyboardHost.hidden = false;
     keyboard.show({ animate: false });
     syncKeyboard();
@@ -816,7 +827,6 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
         try { layoutSelect.showPicker(); } catch { /* Arrow keys also select a placement. */ }
         return "handled";
       }
-      if (key === "Enter" && focused?.matches?.("[data-math-floating-handle]")) return "handled";
       if (key === "Enter" && focused?.tagName === "BUTTON" && root.contains(focused)) {
         (focused as HTMLButtonElement).click();
         return "handled";

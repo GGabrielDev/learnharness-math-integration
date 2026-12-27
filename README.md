@@ -149,9 +149,9 @@ The editor uses the vanilla LearnHarness six-stop confidence ramp (0/30/50/70/90
 
 ### Keyboard access
 
-The editor is usable without a pointer. `Tab` cycles the final expression, derivation steps, remove/add-step buttons, confidence slider, keyboard placement, keyboard/guide/plain-LaTeX toggles, the open command palette, and the floating-keyboard move handle. `Enter` or `Space` activates buttons; native arrows and Home/End work in the select, confidence slider, and command palette. `Escape` closes the virtual keyboard or command palette and returns focus to the invoking control or active expression field.
+The editor is usable without a pointer. `Tab` cycles the final expression, derivation steps, remove/add-step buttons, confidence slider, keyboard placement, keyboard/guide/plain-LaTeX toggles, the open command palette, and the floating-keyboard move handle. `Enter` or `Space` activates editor buttons; native arrows and Home/End work in the select, confidence slider, and command palette. `Escape` closes the virtual keyboard or command palette and returns focus to the invoking control or active expression field.
 
-The `Guide` command palette entries are real buttons. Activating one inserts its LaTeX template at the caret of the last-focused expression field (MathLive field or plain LaTeX fallback) without discarding the current draft. The floating keyboard handle moves with arrow keys (Shift+arrow moves in larger steps).
+The `Guide` command palette entries are real buttons. Activating one inserts its LaTeX template at the caret of the last-focused expression field (MathLive field or plain LaTeX fallback) without discarding the current draft. The floating keyboard handle moves with arrow keys (Shift+arrow moves in larger steps); `Tab` returns to the expression field and `Escape` closes the keyboard, while `Enter` is left to the host's normal submission rule rather than consumed by the handle.
 
 MathLive `0.111.4` exposes the on-screen keyboard keycaps as non-focusable `div` elements and its mathfield reclaims focus from `.ML__keyboard`; the key grid is therefore pointer/touch-oriented. Keyboard users retain full access through typed LaTeX and the plugin-owned command palette. This limitation is scoped to the third-party virtual keyboard, not the editor controls.
 
