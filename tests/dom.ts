@@ -1,6 +1,8 @@
 /** Minimal DOM/event test double for editor behaviour tests.
- * The package has no DOM test dependency; this implements only the browser
- * surface the plugin-owned editor and its tests use.
+ * Test-only and never packaged into dist/. The package has no DOM test
+ * dependency; this intentionally implements only the browser surface the
+ * plugin-owned editor tests use. Keep this surface constrained if extending
+ * tests rather than growing a browser shim.
  */
 export class FakeEvent {
   type: string;

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { confidenceRailPaint, createFormulaInput, insertTextAt, MATH_COMMAND_ENTRIES, mountAnswerEditor, normalizeMathKeyboardLayout, serializeMathAnswer } from "../src/editor.ts";
+import { confidenceRailPaint, insertTextAt, MATH_COMMAND_ENTRIES, mountAnswerEditor, normalizeMathKeyboardLayout, serializeMathAnswer } from "../src/editor.ts";
+import { createFormulaInput } from "../src/formula-input.ts";
 import { createTestDocument, FakeElement, FakeEvent } from "./dom.ts";
 
 test("math editor serialization preserves formula and ordered derivation steps", () => {
@@ -132,8 +133,8 @@ test("Guide command palette navigates with arrows/Home/End, inserts at caret, an
   guideToggle.click();
   assert.equal(legend.hidden, false);
   buttons.at(-1)!.focus();
-  const escape = pressKey("Escape");
-  assert.equal(escape, "handled");
+  const escapeKey = pressKey("Escape");
+  assert.equal(escapeKey, "handled");
   assert.equal(legend.hidden, true);
   assert.equal(doc.activeElement, guideToggle);
   handle.dispose();
@@ -280,10 +281,42 @@ test("floating keyboard handle leaves Enter/Space to the host, moves with arrows
   const finalTextarea = container.querySelector("textarea")!;
   assert.equal(doc.activeElement, finalTextarea);
   floating.focus();
-  const escape = new FakeEvent("keydown", { key: "Escape" });
-  floating.dispatchEvent(escape);
-  assert.equal(escape.defaultPrevented, true);
+  const escapeKey = new FakeEvent("keydown", { key: "Escape" });
+  floating.dispatchEvent(escapeKey);
+  assert.equal(escapeKey.defaultPrevented, true);
   assert.equal(host.hidden, true);
   assert.equal(doc.activeElement, finalTextarea);
+  handle.dispose();
+});
+
+test("Guide navigation and Tab traversal skip disabled and aria-disabled controls", async () => {
+  const doc = createTestDocument();
+  const container = doc.createElement("div");
+  doc.body.append(container);
+  const { context } = mountContext();
+  const handle = await mountAnswerEditor(container as any, context as any, { useMathLive: false, keyboardLayout: "bottom" });
+  const pressKey = handle.handleKeyDown!;
+  const finalTextarea = container.querySelector("textarea")! as any;
+  const confidence = container.querySelector("input")! as any;
+  const guideToggle = container.querySelectorAll("button").find(button => button.textContent === "Guide")! as any;
+  guideToggle.click();
+  const buttons = container.querySelectorAll(".lh-math-editor__legend-command") as any;
+  buttons[1]!.setAttribute("aria-disabled", "true");
+  buttons[2]!.disabled = true;
+  buttons[0]!.focus();
+  const down = new FakeEvent("keydown", { key: "ArrowDown" });
+  buttons[0]!.dispatchEvent(down);
+  assert.equal(down.defaultPrevented, true);
+  assert.equal(doc.activeElement, buttons[3], "roving focus skips aria-disabled and disabled buttons");
+  confidence.disabled = true;
+  finalTextarea.focus();
+  const visited: any[] = [];
+  for (let index = 0; index < 40; index++) {
+    visited.push(doc.activeElement);
+    if (pressKey("Tab") !== "handled") break;
+  }
+  assert.equal(visited.includes(confidence), false, "Tab traversal skips disabled confidence slider");
+  assert.equal(visited.includes(buttons[1]), false, "Tab traversal skips aria-disabled guide button");
+  assert.equal(visited.includes(buttons[2]), false, "Tab traversal skips disabled guide button");
   handle.dispose();
 });

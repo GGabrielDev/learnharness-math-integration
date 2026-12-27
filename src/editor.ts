@@ -9,11 +9,14 @@ import { isReady, MAX_STEPS_COUNT, type FormulaStep, type MathFormulaAnswer, typ
 import type { MathGradeResult } from "./grader.ts";
 import {
   MATH_COMMAND_ENTRIES,
+  addButton,
   appendLegend,
   arrowDirection,
   hasNavigationModifier,
   insertTextAt,
+  isEnabledControl,
 } from "./guide.ts";
+import { createFormulaInput, type FormulaInput } from "./formula-input.ts";
 export { MATH_COMMAND_ENTRIES, insertTextAt } from "./guide.ts";
 export type { MathCommandEntry } from "./guide.ts";
 
@@ -92,142 +95,6 @@ function loadMathLive(): Promise<typeof MathfieldElement | undefined> {
     setMathLiveAssets(ctor);
     return ctor;
   }).catch(() => undefined);
-}
-
-type FormulaInput = {
-  element: HTMLDivElement;
-  hasMathLive: boolean;
-  setLabel(label: string): void;
-  setPlain(plain: boolean): void;
-  getValue(): string;
-  setValue(value: string): void;
-  isComposing(): boolean;
-  setActive(active: boolean): void;
-  focus(): void;
-  insert(text: string): boolean;
-  onInput(listener: () => void): void;
-  dispose(): void;
-};
-
-/** Exported for DOM-level editor tests; not part of the plugin API. */
-export function createFormulaInput(doc: Document, initial: string, placeholder: string, ctor?: typeof MathfieldElement): FormulaInput {
-  const element = doc.createElement("div");
-  element.className = "lh-math-editor__field";
-  const area = doc.createElement("textarea");
-  area.className = "lh-math-editor__textarea";
-  area.rows = 2;
-  area.placeholder = placeholder;
-  let field: MathfieldElement | undefined;
-  try {
-    if (ctor) {
-      field = new ctor();
-      field.className = "lh-math-editor__mathfield";
-      field.mathVirtualKeyboardPolicy = "manual";
-      field.smartFence = true;
-      field.smartSuperscript = true;
-    }
-  } catch { field = undefined; }
-  let value = initial;
-  let plain = !field;
-  let active = false;
-  const target = () => !plain && field ? field : area;
-  const sync = () => {
-    area.hidden = !plain;
-    area.disabled = !active;
-    if (plain && area.value !== value) area.value = value;
-    if (field) {
-      field.hidden = plain;
-      field.disabled = !active;
-      if (!plain && field.value !== value) field.setValue(value, { silenceNotifications: true });
-    }
-  };
-  const listeners = new Set<() => void>();
-  let composing = false;
-  const notify = () => listeners.forEach(listener => listener());
-  const handleCompositionStart = (event: Event) => {
-    if (!active || event.currentTarget !== target() || composing) return;
-    composing = true;
-    // Publish the last committed value as unready while the IME owns editing.
-    notify();
-  };
-  const handleCompositionEnd = (event: Event) => {
-    if (!active || event.currentTarget !== target()) return;
-    composing = false;
-    value = target().value;
-    notify();
-  };
-  const handleInput = (event: Event) => {
-    if (!active || event.currentTarget !== target()) return;
-    if ((event as InputEvent).isComposing) { handleCompositionStart(event); return; }
-    if (composing) return;
-    value = target().value;
-    notify();
-  };
-  area.addEventListener("compositionstart", handleCompositionStart);
-  area.addEventListener("compositionend", handleCompositionEnd);
-  area.addEventListener("input", handleInput);
-  field?.addEventListener("compositionstart", handleCompositionStart);
-  field?.addEventListener("compositionend", handleCompositionEnd);
-  field?.addEventListener("input", handleInput);
-  element.append(area);
-  if (field) element.append(field);
-  sync();
-  return {
-    element,
-    hasMathLive: !!field,
-    setLabel: label => { area.setAttribute("aria-label", label); field?.setAttribute("aria-label", label); },
-    setPlain: next => {
-      if (plain !== (next || !field)) { composing = false; plain = next || !field; sync(); }
-    },
-    getValue: () => value,
-    setValue: next => { if (value !== next) { value = next; sync(); } },
-    isComposing: () => composing,
-    setActive: next => {
-      if (active !== next) { active = next; if (!active) composing = false; sync(); }
-    },
-    focus: () => target().focus(),
-    insert: text => {
-      if (!active) return false;
-      if (!plain && field) {
-        try {
-          field.focus();
-          const inserted = field.insert(text, { focus: true, feedback: false, scrollIntoView: true });
-          if (!inserted) return false;
-          value = field.value;
-          notify();
-          return true;
-        } catch { return false; }
-      }
-      const start = typeof area.selectionStart === "number" ? area.selectionStart : value.length;
-      const end = typeof area.selectionEnd === "number" ? area.selectionEnd : start;
-      const next = insertTextAt(value, start, end, text);
-      value = next.value;
-      area.value = value;
-      area.focus();
-      try { area.setSelectionRange(next.caret, next.caret); } catch { /* selection API is optional in test DOMs */ }
-      notify();
-      return true;
-    },
-    onInput: listener => { listeners.add(listener); },
-    dispose: () => {
-      area.removeEventListener("compositionstart", handleCompositionStart);
-      area.removeEventListener("compositionend", handleCompositionEnd);
-      area.removeEventListener("input", handleInput);
-      field?.removeEventListener("compositionstart", handleCompositionStart);
-      field?.removeEventListener("compositionend", handleCompositionEnd);
-      field?.removeEventListener("input", handleInput);
-      listeners.clear();
-      element.remove();
-    },
-  };
-}
-
-function addButton(doc: Document, label: string, className: string): HTMLButtonElement {
-  const button = doc.createElement("button");
-  button.type = "button";
-  button.className = className;
-  button.textContent = label;
-  return button;
 }
 
 /** MathLive-first editor with a safe textarea fallback and plugin-owned keyboard UI. */
@@ -634,12 +501,10 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
     syncKeyboard();
   }
   function editorTabStops(): HTMLElement[] {
-    const enabled = (element: HTMLElement) =>
-      !(element as HTMLButtonElement).disabled && !element.hasAttribute("disabled") && element.getAttribute("aria-disabled") !== "true";
     const stops = [...root.querySelectorAll<HTMLElement>("textarea, math-field, input:not([type=\"hidden\"]), button, select")]
-      .filter(element => !element.closest("[hidden], .lh-math-editor__keyboard-host") && enabled(element));
+      .filter(element => !element.closest("[hidden], .lh-math-editor__keyboard-host") && isEnabledControl(element));
     const handle = keyboardHost.querySelector<HTMLElement>("[data-math-floating-handle]");
-    if (handle && root.dataset.keyboardLayout === "floating" && !keyboardHost.hidden && !handle.closest("[hidden]") && enabled(handle)) stops.push(handle);
+    if (handle && root.dataset.keyboardLayout === "floating" && !keyboardHost.hidden && !handle.closest("[hidden]") && isEnabledControl(handle)) stops.push(handle);
     return stops;
   }
   finalInput.onInput(publish);

@@ -36,6 +36,13 @@ export function arrowDirection(key: string): ArrowDirection | undefined {
   return undefined;
 }
 
+/** Shared eligibility rule for keyboard traversal and palette focus. */
+export function isEnabledControl(control: HTMLElement): boolean {
+  return !(control as HTMLButtonElement).disabled &&
+    !control.hasAttribute("disabled") &&
+    control.getAttribute("aria-disabled") !== "true";
+}
+
 /** Move focus through a set of enabled controls with arrows and Home/End. */
 export function handleRovingFocusKey(
   doc: Document,
@@ -43,7 +50,7 @@ export function handleRovingFocusKey(
   controls: readonly HTMLElement[],
 ): boolean {
   if (hasNavigationModifier(event)) return false;
-  const enabled = controls.filter(control => !(control as HTMLButtonElement).disabled);
+  const enabled = controls.filter(isEnabledControl);
   const current = enabled.indexOf(doc.activeElement as HTMLElement);
   if (current < 0) return false;
   const direction = arrowDirection(event.key);
@@ -59,7 +66,7 @@ export function handleRovingFocusKey(
   return true;
 }
 
-function addButton(doc: Document, label: string, className: string): HTMLButtonElement {
+export function addButton(doc: Document, label: string, className: string): HTMLButtonElement {
   const button = doc.createElement("button");
   button.type = "button";
   button.className = className;

@@ -42,8 +42,9 @@ A comprehensive research report with literature citations is available in [`docs
 │   ├── triage.ts             # Triage decision model, escalation reasons & secure prompt
 │   ├── grader.ts             # Layered grading pipeline returning finite JSON outcomes
 │   ├── backend.ts            # Backend activation hook (registerQuestionType)
-│   ├── guide.ts              # Command palette entries and shared keyboard-navigation helpers
-│   ├── editor.ts             # Textarea/MathLive editor, keyboard UI & answered card renderer
+│   ├── guide.ts              # Command palette entries, button factory & shared keyboard-navigation helpers
+│   ├── formula-input.ts      # Textarea/MathLive formula input implementation
+│   ├── editor.ts             # Editor, keyboard UI & answered card renderer
 │   ├── main.ts               # Frontend activation hook (registerQuestionRenderer)
 │   └── styles.css            # Question card, badge, and editor styles
 ├── tests/
