@@ -7,6 +7,18 @@ import type {
 } from "learnharness-plugin-api";
 import { isReady, MAX_STEPS_COUNT, type FormulaStep, type MathFormulaAnswer, type MathFormulaPayload } from "./contract.ts";
 import type { MathGradeResult } from "./grader.ts";
+import {
+  MATH_COMMAND_ENTRIES,
+  addButton,
+  appendLegend,
+  arrowDirection,
+  hasNavigationModifier,
+  insertTextAt,
+  isEnabledControl,
+} from "./guide.ts";
+import { createFormulaInput, type FormulaInput } from "./formula-input.ts";
+export { MATH_COMMAND_ENTRIES, insertTextAt } from "./guide.ts";
+export type { MathCommandEntry } from "./guide.ts";
 
 export type MathKeyboardLayout = "inline" | "bottom" | "side" | "floating";
 export type MathEditorOptions = {
@@ -85,145 +97,6 @@ function loadMathLive(): Promise<typeof MathfieldElement | undefined> {
   }).catch(() => undefined);
 }
 
-type FormulaInput = {
-  element: HTMLDivElement;
-  hasMathLive: boolean;
-  setLabel(label: string): void;
-  setPlain(plain: boolean): void;
-  getValue(): string;
-  setValue(value: string): void;
-  isComposing(): boolean;
-  setActive(active: boolean): void;
-  focus(): void;
-  onInput(listener: () => void): void;
-  dispose(): void;
-};
-
-function createFormulaInput(doc: Document, initial: string, placeholder: string, ctor?: typeof MathfieldElement): FormulaInput {
-  const element = doc.createElement("div");
-  element.className = "lh-math-editor__field";
-  const area = doc.createElement("textarea");
-  area.className = "lh-math-editor__textarea";
-  area.rows = 2;
-  area.placeholder = placeholder;
-  let field: MathfieldElement | undefined;
-  try {
-    if (ctor) {
-      field = new ctor();
-      field.className = "lh-math-editor__mathfield";
-      field.mathVirtualKeyboardPolicy = "manual";
-      field.smartFence = true;
-      field.smartSuperscript = true;
-    }
-  } catch { field = undefined; }
-  let value = initial;
-  let plain = !field;
-  let active = false;
-  const target = () => !plain && field ? field : area;
-  const sync = () => {
-    area.hidden = !plain;
-    area.disabled = !active;
-    if (plain && area.value !== value) area.value = value;
-    if (field) {
-      field.hidden = plain;
-      field.disabled = !active;
-      if (!plain && field.value !== value) field.setValue(value, { silenceNotifications: true });
-    }
-  };
-  const listeners = new Set<() => void>();
-  let composing = false;
-  const notify = () => listeners.forEach(listener => listener());
-  const handleCompositionStart = (event: Event) => {
-    if (!active || event.currentTarget !== target() || composing) return;
-    composing = true;
-    // Publish the last committed value as unready while the IME owns editing.
-    notify();
-  };
-  const handleCompositionEnd = (event: Event) => {
-    if (!active || event.currentTarget !== target()) return;
-    composing = false;
-    value = target().value;
-    notify();
-  };
-  const handleInput = (event: Event) => {
-    if (!active || event.currentTarget !== target()) return;
-    if ((event as InputEvent).isComposing) { handleCompositionStart(event); return; }
-    if (composing) return;
-    value = target().value;
-    notify();
-  };
-  area.addEventListener("compositionstart", handleCompositionStart);
-  area.addEventListener("compositionend", handleCompositionEnd);
-  area.addEventListener("input", handleInput);
-  field?.addEventListener("compositionstart", handleCompositionStart);
-  field?.addEventListener("compositionend", handleCompositionEnd);
-  field?.addEventListener("input", handleInput);
-  element.append(area);
-  if (field) element.append(field);
-  sync();
-  return {
-    element,
-    hasMathLive: !!field,
-    setLabel: label => { area.setAttribute("aria-label", label); field?.setAttribute("aria-label", label); },
-    setPlain: next => {
-      if (plain !== (next || !field)) { composing = false; plain = next || !field; sync(); }
-    },
-    getValue: () => value,
-    setValue: next => { if (value !== next) { value = next; sync(); } },
-    isComposing: () => composing,
-    setActive: next => {
-      if (active !== next) { active = next; if (!active) composing = false; sync(); }
-    },
-    focus: () => target().focus(),
-    onInput: listener => { listeners.add(listener); },
-    dispose: () => {
-      area.removeEventListener("compositionstart", handleCompositionStart);
-      area.removeEventListener("compositionend", handleCompositionEnd);
-      area.removeEventListener("input", handleInput);
-      field?.removeEventListener("compositionstart", handleCompositionStart);
-      field?.removeEventListener("compositionend", handleCompositionEnd);
-      field?.removeEventListener("input", handleInput);
-      listeners.clear();
-      element.remove();
-    },
-  };
-}
-
-function addButton(doc: Document, label: string, className: string): HTMLButtonElement {
-  const button = doc.createElement("button");
-  button.type = "button";
-  button.className = className;
-  button.textContent = label;
-  return button;
-}
-
-function appendLegend(doc: Document, root: HTMLElement): HTMLElement {
-  const legend = doc.createElement("div");
-  legend.className = "lh-math-editor__legend";
-  legend.hidden = true;
-  legend.setAttribute("aria-label", "Math input command reference");
-  const title = doc.createElement("strong");
-  title.textContent = "Math input quick reference";
-  const list = doc.createElement("ul");
-  const entries = [
-    ["Fraction", "\\frac{a}{b}"],
-    ["Exponent", "x^2"],
-    ["Subscript", "x_1"],
-    ["Square root", "\\sqrt{x}"],
-    ["Greek letter", "\\alpha, \\theta"],
-    ["Functions", "\\sin(x), \\log(x)"],
-    ["Matrix", "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}"],
-  ] as const;
-  for (const [label, command] of entries) {
-    const item = doc.createElement("li");
-    item.textContent = `${label}: ${command}`;
-    list.append(item);
-  }
-  legend.append(title, list);
-  root.append(legend);
-  return legend;
-}
-
 /** MathLive-first editor with a safe textarea fallback and plugin-owned keyboard UI. */
 export async function mountAnswerEditor(container: HTMLElement, context: PluginQuestionEditorProps<MathFormulaPayload>, options: MathEditorOptions = {}): Promise<PluginQuestionEditorHandle> {
   const doc = container.ownerDocument;
@@ -255,6 +128,7 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
   let floatingDragCleanup: (() => void) | undefined;
   let floatingPosition = { left: 24, top: 120 };
   let legendVisible = settings.showLegendInitially;
+  let legendOpener: HTMLElement | null = null;
 
   const main = doc.createElement("div");
   main.className = "lh-math-editor__main";
@@ -264,8 +138,11 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
   const legendToggle = addButton(doc, "Guide", "lh-math-editor__toolbar-button");
   const plainToggle = addButton(doc, "Plain LaTeX", "lh-math-editor__toolbar-button");
   keyboardToggle.setAttribute("aria-controls", `${id}-keyboard`);
+  keyboardToggle.setAttribute("aria-expanded", "false");
+  keyboardToggle.title = "Show or hide the on-screen math keyboard";
   legendToggle.setAttribute("aria-controls", `${id}-guide`);
   legendToggle.setAttribute("aria-expanded", String(legendVisible));
+  plainToggle.title = "Toggle the plain LaTeX textarea fallback";
   const layoutLabel = doc.createElement("label");
   layoutLabel.className = "lh-math-editor__layout-label";
   layoutLabel.textContent = "Keyboard placement";
@@ -278,6 +155,8 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
     option.selected = value === settings.keyboardLayout;
     layoutSelect.append(option);
   }
+  layoutSelect.setAttribute("aria-label", "Keyboard placement");
+  layoutSelect.setAttribute("aria-controls", `${id}-keyboard`);
   layoutLabel.append(layoutSelect);
   toolbar.append(keyboardToggle, layoutLabel, legendToggle, plainToggle);
 
@@ -294,6 +173,7 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
   let lastInput = finalInput;
   const trackFocus = (input: FormulaInput) => input.element.addEventListener("focusin", () => { lastInput = input; });
   trackFocus(finalInput);
+  const activeInput = () => inputs().includes(lastInput) ? lastInput : finalInput;
 
   const stepsLabel = doc.createElement("div");
   stepsLabel.className = "lh-math-editor__label";
@@ -312,6 +192,8 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
   keyboardHost.className = "lh-math-editor__keyboard-host";
   keyboardHost.id = `${id}-keyboard`;
   keyboardHost.hidden = true;
+  keyboardHost.setAttribute("role", "group");
+  keyboardHost.setAttribute("aria-label", "On-screen math keyboard");
   const confidenceRow = doc.createElement("div");
   confidenceRow.className = "lh-math-editor__confidence-row";
   confidenceRow.setAttribute("data-confidence-row", "");
@@ -352,9 +234,37 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
   confidenceRow.append(confidenceLabel, confidenceTrack, confidenceValue);
   syncConfidence();
 
-  const legend = appendLegend(doc, root);
-  legend.id = `${id}-guide`;
+  const { legend, buttons: legendButtons } = appendLegend(doc, root, id, template => insertCommand(template));
   legend.hidden = !legendVisible;
+
+  function insertCommand(template: string): void {
+    if (disposed || !activeState) return;
+    const target = activeInput();
+    if (target.insert(template)) {
+      target.focus();
+      publish();
+    }
+  }
+  function setLegendVisible(visible: boolean, focusFirst = false, opener?: HTMLElement | null): void {
+    if (visible && opener) legendOpener = opener;
+    legendVisible = visible;
+    legend.hidden = !visible;
+    legendToggle.setAttribute("aria-expanded", String(visible));
+    if (visible) {
+      if (focusFirst) legendButtons.find(button => !button.disabled)?.focus();
+      return;
+    }
+    const restore = activeState && legendOpener?.isConnected && !(legendOpener as HTMLButtonElement).disabled
+      ? legendOpener
+      : null;
+    legendOpener = null;
+    if (restore) {
+      restore.focus();
+      return;
+    }
+    const active = doc.activeElement;
+    if (activeState && active && legend.contains(active) && !legendToggle.disabled) legendToggle.focus();
+  }
 
   const allowFinalStepAsResult = mode === "derivation" && context.input.payload?.grading?.allowFinalStepAsResult !== false;
   const readAnswer = () => {
@@ -439,6 +349,8 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
     for (const control of [keyboardToggle, layoutSelect, legendToggle, plainToggle, confidenceInput, ...stepsRoot.querySelectorAll("button")]) {
       control.disabled = !activeState;
     }
+    for (const button of legendButtons) button.disabled = !activeState;
+    keyboardToggle.setAttribute("aria-expanded", String(!!(ownsKeyboard && keyboard?.visible)));
   }
   function clampFloatingKeyboard() {
     if (disposed || root.dataset.keyboardLayout !== "floating" || keyboardHost.hidden || !keyboardHost.isConnected) return;
@@ -472,7 +384,40 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
     doc.body.append(keyboardHost);
     keyboardHost.classList.add("lh-math-keyboard-host--floating");
     if (!keyboardHost.querySelector("[data-math-floating-handle]")) {
-      const handle = doc.createElement("div"); handle.dataset.mathFloatingHandle = ""; handle.className = "lh-math-floating-handle"; handle.textContent = "Drag keyboard"; handle.tabIndex = 0; handle.setAttribute("role", "button"); handle.setAttribute("aria-label", "Drag floating math keyboard"); keyboardHost.prepend(handle);
+      const handle = doc.createElement("div");
+      handle.dataset.mathFloatingHandle = "";
+      handle.className = "lh-math-floating-handle";
+      handle.textContent = "Drag keyboard";
+      handle.tabIndex = 0;
+      handle.setAttribute("role", "group");
+      handle.setAttribute("aria-label", "Move floating math keyboard");
+      handle.title = "Use arrow keys to move the floating keyboard; Tab returns to the expression field";
+      handle.addEventListener("keydown", event => {
+        if (disposed || hasNavigationModifier(event)) return;
+        if (event.key === "Escape") {
+          if (event.stopPropagation) event.stopPropagation();
+          event.preventDefault();
+          closeKeyboard();
+          return;
+        }
+        if (event.key === "Tab" && !event.shiftKey) {
+          event.preventDefault();
+          event.stopPropagation();
+          finalInput.focus();
+          return;
+        }
+        const direction = arrowDirection(event.key);
+        if (!direction) return;
+        const step = event.shiftKey ? 48 : 16;
+        if (direction === "left") floatingPosition.left -= step;
+        else if (direction === "right") floatingPosition.left += step;
+        else if (direction === "up") floatingPosition.top -= step;
+        else floatingPosition.top += step;
+        event.preventDefault();
+        event.stopPropagation();
+        clampFloatingKeyboard();
+      });
+      keyboardHost.prepend(handle);
     }
     setupFloatingDrag();
   }
@@ -509,13 +454,20 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
     keyboardGeometryCleanup = () => { view.removeEventListener("resize", update); view.removeEventListener("scroll", update, true); };
     update();
   }
+  function focusLastInput() {
+    if (disposed || !activeState) return;
+    activeInput().focus();
+  }
   function syncKeyboard() {
+    const hadKeyboardFocus = !!doc.activeElement && keyboardHost.contains(doc.activeElement);
     const visible = ownsKeyboard && keyboard?.container === keyboardHost && keyboard.visible;
     keyboardHost.hidden = !visible;
     keyboardToggle.setAttribute("aria-pressed", String(!!visible));
+    keyboardToggle.setAttribute("aria-expanded", String(!!visible));
     root.toggleAttribute("data-keyboard-open", !!visible);
     if (visible && root.dataset.keyboardLayout === "side") positionSideKeyboard();
     if (visible && root.dataset.keyboardLayout === "floating") { placeFloatingKeyboard(); clampFloatingKeyboard(); }
+    if (!visible && hadKeyboardFocus) focusLastInput();
   }
   function closeKeyboard() {
     if (keyboard && ownsKeyboard && keyboard.container === keyboardHost) {
@@ -532,6 +484,7 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
     keyboardGeometryCleanup?.();
     keyboardHost.classList.remove("lh-math-keyboard-host--portal", "lh-math-keyboard-host--floating");
     keyboardHost.style.cssText = "";
+    if (layout !== "floating") keyboardHost.querySelector("[data-math-floating-handle]")?.remove();
     if (layout === "side") {
       // The host question shell clips its body. Move only the keyboard mount
       // to the document body; the portal is positioned from this editor's
@@ -546,6 +499,13 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
       else root.append(keyboardHost);
     }
     syncKeyboard();
+  }
+  function editorTabStops(): HTMLElement[] {
+    const stops = [...root.querySelectorAll<HTMLElement>("textarea, math-field, input:not([type=\"hidden\"]), button, select")]
+      .filter(element => !element.closest("[hidden], .lh-math-editor__keyboard-host") && isEnabledControl(element));
+    const handle = keyboardHost.querySelector<HTMLElement>("[data-math-floating-handle]");
+    if (handle && root.dataset.keyboardLayout === "floating" && !keyboardHost.hidden && !handle.closest("[hidden]") && isEnabledControl(handle)) stops.push(handle);
+    return stops;
   }
   finalInput.onInput(publish);
   addStep.addEventListener("click", () => {
@@ -565,7 +525,8 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
       ownsKeyboard = true;
       keyboard.container = keyboardHost;
     }
-    (inputs().includes(lastInput) && lastInput.hasMathLive ? lastInput : finalInput).focus();
+    const target = activeInput();
+    (target.hasMathLive ? target : finalInput).focus();
     keyboardHost.hidden = false;
     keyboard.show({ animate: false });
     syncKeyboard();
@@ -582,9 +543,8 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
   });
   legendToggle.addEventListener("click", () => {
     if (!activeState) return;
-    legendVisible = !legendVisible;
-    legend.hidden = !legendVisible;
-    legendToggle.setAttribute("aria-expanded", String(legendVisible));
+    const opening = !legendVisible;
+    setLegendVisible(opening, opening, opening ? legendToggle : undefined);
   });
   layoutSelect.addEventListener("change", placeKeyboard);
 
@@ -626,7 +586,7 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
     update(props) {
       if (disposed) return;
       activeState = props.active;
-      if (!activeState) closeKeyboard();
+      if (!activeState) { closeKeyboard(); if (legendVisible) setLegendVisible(false); }
       if (activeState && inputs().some(input => input.isComposing())) return;
       const next = answerFromState(props.answer);
       finalInput.setValue(next?.latex ?? "");
@@ -650,8 +610,13 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
       // The host already leaves native IME/229 events alone. Also guard host
       // key routing if composition is active but event flags were lost.
       if (inputs().some(input => input.isComposing() && input.element.contains(doc.activeElement))) return "handled";
-      if (key === "Escape" && ownsKeyboard && keyboard?.visible) { closeKeyboard(); return "handled"; }
       const focused = doc.activeElement;
+      if (key === "Escape") {
+        if (legendVisible && focused && legend.contains(focused)) { setLegendVisible(false); return "handled"; }
+        if (ownsKeyboard && keyboard?.visible) { closeKeyboard(); return "handled"; }
+        if (legendVisible) { setLegendVisible(false); return "handled"; }
+        return "pass";
+      }
       if (key === "Enter" && derivationEnterCreatesStep && mode === "derivation" && !focused?.closest("[contenteditable=true]") && stepInputs.some(input => input.element.contains(focused))) {
         if (stepInputs.length >= MAX_STEPS_COUNT) return "handled";
         addStepRow();
@@ -670,9 +635,8 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
       }
       if (key !== "Tab") return "pass";
       // The host asks the editor before running its own focus cycle.
-      const controls = [...root.querySelectorAll<HTMLElement>("textarea, math-field, button, select")]
-        .filter(el => !el.closest("[hidden], [disabled], .lh-math-editor__keyboard-host"));
-      const index = controls.findIndex(el => el === doc.activeElement);
+      const controls = editorTabStops();
+      const index = controls.findIndex(el => el === focused || el.contains(focused));
       const next = controls[index + 1];
       if (index === -1 || !next) return "pass";
       next.focus();

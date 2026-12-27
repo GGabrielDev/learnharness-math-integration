@@ -42,7 +42,9 @@ A comprehensive research report with literature citations is available in [`docs
 │   ├── triage.ts             # Triage decision model, escalation reasons & secure prompt
 │   ├── grader.ts             # Layered grading pipeline returning finite JSON outcomes
 │   ├── backend.ts            # Backend activation hook (registerQuestionType)
-│   ├── editor.ts             # Textarea editor fallback & answered card renderer
+│   ├── guide.ts              # Command palette entries, button factory & shared keyboard-navigation helpers
+│   ├── formula-input.ts      # Textarea/MathLive formula input implementation
+│   ├── editor.ts             # Editor, keyboard UI & answered card renderer
 │   ├── main.ts               # Frontend activation hook (registerQuestionRenderer)
 │   └── styles.css            # Question card, badge, and editor styles
 ├── tests/
@@ -50,6 +52,8 @@ A comprehensive research report with literature citations is available in [`docs
 │   ├── deterministic.test.ts # Normalization, fractions, numeric tolerance, safety tests
 │   ├── triage.test.ts        # Untrusted prompt isolation, escalation triggers tests
 │   ├── grader.test.ts        # End-to-end grading result JSON and AbortSignal tests
+│   ├── editor.test.ts        # DOM-level keyboard, focus and command-palette tests
+│   ├── dom.ts                # Minimal DOM/event test double (no runtime dependency)
 │   └── math-grading.test.ts  # Integration tests for layered verification
 └── .sdk/                     # Portable, type-only LearnHarness plugin API declarations
 ```
@@ -146,6 +150,14 @@ The plugin-owned editor provides a `Keyboard` toggle and a `Guide` command legen
 The side layout now portals only the virtual keyboard to `document.body` when the host question shell's overflow clipping would otherwise hide it. The portal is positioned from the editor's own bounding box, chooses the larger available left/right margin, and falls back to the below layout when less than 240px is available. This lets the keyboard use the dead space without covering the sidebar or changing host routing. The editor card itself cannot widen the host question shell through the public plugin API; widening that blue dock region would require a host change to its `DOCK`/width-morph layout.
 
 The editor uses the vanilla LearnHarness six-stop confidence ramp (0/30/50/70/90/100) with fixed tick markers and matching red→orange→yellow→lime→green→emerald colors. Confidence is plugin-owned metadata and does not replace host quiz confidence.
+
+### Keyboard access
+
+The editor is usable without a pointer. `Tab` cycles the final expression, derivation steps, remove/add-step buttons, confidence slider, keyboard placement, keyboard/guide/plain-LaTeX toggles, the open command palette, and the floating-keyboard move handle. `Enter` or `Space` activates editor buttons; native arrows and Home/End work in the select, confidence slider, and command palette. `Escape` closes the virtual keyboard or command palette. Closing the Guide palette returns focus to the Guide toggle that opened it (or the active expression field when the palette started open without an invoker).
+
+The `Guide` command palette entries are real buttons. Activating one inserts its LaTeX template at the caret of the last-focused expression field (MathLive field or plain LaTeX fallback) without discarding the current draft. The floating keyboard handle moves with arrow keys (Shift+arrow moves in larger steps); `Tab` returns to the expression field and `Escape` closes the keyboard, while `Enter` is left to the host's normal submission rule rather than consumed by the handle.
+
+MathLive `0.111.4` exposes the on-screen keyboard keycaps as non-focusable `div` elements and its mathfield reclaims focus from `.ML__keyboard`; the key grid is therefore pointer/touch-oriented. Keyboard users retain full access through typed LaTeX and the plugin-owned command palette. This limitation is scoped to the third-party virtual keyboard, not the editor controls.
 
 Derivation policy `allowFinalStepAsResult` defaults to `true`: when enabled, leaving the separate final-expression field blank uses the last entered step as the final result. Set it to `false` in `grading` to require a separate final field. This is a question policy because the public plugin settings API is for user preferences, while grading semantics must be frozen into each question payload. It verifies supported polynomial rewrites and compares exact roots for single-variable linear equations (for example, `2x = 6` → `x = 3`). Valid shortcuts can pass without matching the sample steps. The result records the first transition needing review, the first definite mismatch, and the fraction of verified transitions as feedback—not an automatic score. Unsupported or dubious steps remain reviewable; a model recommendation cannot turn an unverified derivation into a full pass.
 
