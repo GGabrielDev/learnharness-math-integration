@@ -228,6 +228,37 @@
   padding: 0;
 }
 
+.lh-math-editor__legend-command {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--lh-math-border);
+  border-radius: 0.35rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+}
+
+.lh-math-editor__legend-command:hover {
+  background: color-mix(in srgb, var(--lh-math-primary) 12%, transparent);
+}
+
+.lh-math-editor__legend-command:focus-visible {
+  outline: 2px solid var(--lh-math-primary);
+  outline-offset: 2px;
+}
+
+.lh-math-editor__legend-command:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .lh-math-editor__confidence-row,
 .lh-math-answered__confidence {
   display: flex;

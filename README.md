@@ -147,6 +147,14 @@ The side layout now portals only the virtual keyboard to `document.body` when th
 
 The editor uses the vanilla LearnHarness six-stop confidence ramp (0/30/50/70/90/100) with fixed tick markers and matching red→orange→yellow→lime→green→emerald colors. Confidence is plugin-owned metadata and does not replace host quiz confidence.
 
+### Keyboard access
+
+The editor is usable without a pointer. `Tab` cycles the final expression, derivation steps, remove/add-step buttons, confidence slider, keyboard placement, keyboard/guide/plain-LaTeX toggles, the open command palette, and the floating-keyboard move handle. `Enter` or `Space` activates buttons; native arrows and Home/End work in the select, confidence slider, and command palette. `Escape` closes the virtual keyboard or command palette and returns focus to the invoking control or active expression field.
+
+The `Guide` command palette entries are real buttons. Activating one inserts its LaTeX template at the caret of the last-focused expression field (MathLive field or plain LaTeX fallback) without discarding the current draft. The floating keyboard handle moves with arrow keys (Shift+arrow moves in larger steps).
+
+MathLive `0.111.4` exposes the on-screen keyboard keycaps as non-focusable `div` elements and its mathfield reclaims focus from `.ML__keyboard`; the key grid is therefore pointer/touch-oriented. Keyboard users retain full access through typed LaTeX and the plugin-owned command palette. This limitation is scoped to the third-party virtual keyboard, not the editor controls.
+
 Derivation policy `allowFinalStepAsResult` defaults to `true`: when enabled, leaving the separate final-expression field blank uses the last entered step as the final result. Set it to `false` in `grading` to require a separate final field. This is a question policy because the public plugin settings API is for user preferences, while grading semantics must be frozen into each question payload. It verifies supported polynomial rewrites and compares exact roots for single-variable linear equations (for example, `2x = 6` → `x = 3`). Valid shortcuts can pass without matching the sample steps. The result records the first transition needing review, the first definite mismatch, and the fraction of verified transitions as feedback—not an automatic score. Unsupported or dubious steps remain reviewable; a model recommendation cannot turn an unverified derivation into a full pass.
 
 
