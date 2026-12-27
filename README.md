@@ -42,7 +42,8 @@ A comprehensive research report with literature citations is available in [`docs
 │   ├── triage.ts             # Triage decision model, escalation reasons & secure prompt
 │   ├── grader.ts             # Layered grading pipeline returning finite JSON outcomes
 │   ├── backend.ts            # Backend activation hook (registerQuestionType)
-│   ├── editor.ts             # Textarea editor fallback & answered card renderer
+│   ├── guide.ts              # Command palette entries and shared keyboard-navigation helpers
+│   ├── editor.ts             # Textarea/MathLive editor, keyboard UI & answered card renderer
 │   ├── main.ts               # Frontend activation hook (registerQuestionRenderer)
 │   └── styles.css            # Question card, badge, and editor styles
 ├── tests/
@@ -50,6 +51,8 @@ A comprehensive research report with literature citations is available in [`docs
 │   ├── deterministic.test.ts # Normalization, fractions, numeric tolerance, safety tests
 │   ├── triage.test.ts        # Untrusted prompt isolation, escalation triggers tests
 │   ├── grader.test.ts        # End-to-end grading result JSON and AbortSignal tests
+│   ├── editor.test.ts        # DOM-level keyboard, focus and command-palette tests
+│   ├── dom.ts                # Minimal DOM/event test double (no runtime dependency)
 │   └── math-grading.test.ts  # Integration tests for layered verification
 └── .sdk/                     # Portable, type-only LearnHarness plugin API declarations
 ```
@@ -149,7 +152,7 @@ The editor uses the vanilla LearnHarness six-stop confidence ramp (0/30/50/70/90
 
 ### Keyboard access
 
-The editor is usable without a pointer. `Tab` cycles the final expression, derivation steps, remove/add-step buttons, confidence slider, keyboard placement, keyboard/guide/plain-LaTeX toggles, the open command palette, and the floating-keyboard move handle. `Enter` or `Space` activates editor buttons; native arrows and Home/End work in the select, confidence slider, and command palette. `Escape` closes the virtual keyboard or command palette and returns focus to the invoking control or active expression field.
+The editor is usable without a pointer. `Tab` cycles the final expression, derivation steps, remove/add-step buttons, confidence slider, keyboard placement, keyboard/guide/plain-LaTeX toggles, the open command palette, and the floating-keyboard move handle. `Enter` or `Space` activates editor buttons; native arrows and Home/End work in the select, confidence slider, and command palette. `Escape` closes the virtual keyboard or command palette. Closing the Guide palette returns focus to the Guide toggle that opened it (or the active expression field when the palette started open without an invoker).
 
 The `Guide` command palette entries are real buttons. Activating one inserts its LaTeX template at the caret of the last-focused expression field (MathLive field or plain LaTeX fallback) without discarding the current draft. The floating keyboard handle moves with arrow keys (Shift+arrow moves in larger steps); `Tab` returns to the expression field and `Escape` closes the keyboard, while `Enter` is left to the host's normal submission rule rather than consumed by the handle.
 

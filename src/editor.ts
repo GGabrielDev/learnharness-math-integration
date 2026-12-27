@@ -7,6 +7,15 @@ import type {
 } from "learnharness-plugin-api";
 import { isReady, MAX_STEPS_COUNT, type FormulaStep, type MathFormulaAnswer, type MathFormulaPayload } from "./contract.ts";
 import type { MathGradeResult } from "./grader.ts";
+import {
+  MATH_COMMAND_ENTRIES,
+  appendLegend,
+  arrowDirection,
+  hasNavigationModifier,
+  insertTextAt,
+} from "./guide.ts";
+export { MATH_COMMAND_ENTRIES, insertTextAt } from "./guide.ts";
+export type { MathCommandEntry } from "./guide.ts";
 
 export type MathKeyboardLayout = "inline" | "bottom" | "side" | "floating";
 export type MathEditorOptions = {
@@ -32,29 +41,6 @@ let mathLivePromise: Promise<typeof MathfieldElement | undefined> | undefined;
 
 export function normalizeMathKeyboardLayout(value: unknown): MathKeyboardLayout {
   return value === "inline" || value === "side" || value === "floating" ? value : "bottom";
-}
-
-export interface MathCommandEntry {
-  readonly label: string;
-  readonly template: string;
-}
-
-/** Keyboard-accessible command palette entries (also rendered as the visual legend). */
-export const MATH_COMMAND_ENTRIES: readonly MathCommandEntry[] = [
-  { label: "Fraction", template: "\\frac{a}{b}" },
-  { label: "Exponent", template: "x^2" },
-  { label: "Subscript", template: "x_1" },
-  { label: "Square root", template: "\\sqrt{x}" },
-  { label: "Greek letter", template: "\\alpha, \\theta" },
-  { label: "Functions", template: "\\sin(x), \\log(x)" },
-  { label: "Matrix", template: "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}" },
-];
-
-/** Insert plain text at the active selection for the fallback textarea editor. */
-export function insertTextAt(value: string, start: number, end: number, text: string): { value: string; caret: number } {
-  const from = Math.max(0, Math.min(value.length, start));
-  const to = Math.max(from, Math.min(value.length, end));
-  return { value: value.slice(0, from) + text + value.slice(to), caret: from + text.length };
 }
 
 export function answerFromState(state: PluginQuestionAnswerState): MathFormulaAnswer | null {
@@ -244,64 +230,6 @@ function addButton(doc: Document, label: string, className: string): HTMLButtonE
   return button;
 }
 
-type ArrowDirection = "left" | "right" | "up" | "down";
-
-function hasNavigationModifier(event: KeyboardEvent): boolean {
-  return event.altKey || event.ctrlKey || event.metaKey;
-}
-
-function arrowDirection(key: string): ArrowDirection | undefined {
-  if (key === "ArrowLeft") return "left";
-  if (key === "ArrowRight") return "right";
-  if (key === "ArrowUp") return "up";
-  if (key === "ArrowDown") return "down";
-  return undefined;
-}
-
-function appendLegend(doc: Document, root: HTMLElement, id: string, onInsert: (template: string) => void): { legend: HTMLElement; buttons: HTMLButtonElement[] } {
-  const legend = doc.createElement("div");
-  legend.className = "lh-math-editor__legend";
-  legend.id = `${id}-guide`;
-  legend.hidden = true;
-  legend.setAttribute("role", "group");
-  const title = doc.createElement("strong");
-  title.id = `${id}-guide-title`;
-  title.textContent = "Math input quick reference";
-  legend.setAttribute("aria-labelledby", title.id);
-  const list = doc.createElement("ul");
-  const buttons: HTMLButtonElement[] = [];
-  for (const { label, template } of MATH_COMMAND_ENTRIES) {
-    const item = doc.createElement("li");
-    const button = addButton(doc, `${label}: ${template}`, "lh-math-editor__legend-command");
-    button.setAttribute("aria-label", `Insert ${label}: ${template}`);
-    button.title = `Insert ${label} template`;
-    button.dataset.mathCommand = label;
-    button.addEventListener("click", () => onInsert(template));
-    item.append(button);
-    list.append(item);
-    buttons.push(button);
-  }
-  legend.append(title, list);
-  legend.addEventListener("keydown", event => {
-    if (hasNavigationModifier(event)) return;
-    const enabled = buttons.filter(button => !button.disabled);
-    const current = enabled.indexOf(doc.activeElement as HTMLButtonElement);
-    if (current < 0) return;
-    const direction = arrowDirection(event.key);
-    let next = -1;
-    if (direction === "down" || direction === "right") next = (current + 1) % enabled.length;
-    else if (direction === "up" || direction === "left") next = (current - 1 + enabled.length) % enabled.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = enabled.length - 1;
-    if (next < 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-    enabled[next]?.focus();
-  });
-  root.append(legend);
-  return { legend, buttons };
-}
-
 /** MathLive-first editor with a safe textarea fallback and plugin-owned keyboard UI. */
 export async function mountAnswerEditor(container: HTMLElement, context: PluginQuestionEditorProps<MathFormulaPayload>, options: MathEditorOptions = {}): Promise<PluginQuestionEditorHandle> {
   const doc = container.ownerDocument;
@@ -333,6 +261,7 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
   let floatingDragCleanup: (() => void) | undefined;
   let floatingPosition = { left: 24, top: 120 };
   let legendVisible = settings.showLegendInitially;
+  let legendOpener: HTMLElement | null = null;
 
   const main = doc.createElement("div");
   main.className = "lh-math-editor__main";
@@ -449,18 +378,25 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
       publish();
     }
   }
-  function setLegendVisible(visible: boolean, focusFirst = false): void {
+  function setLegendVisible(visible: boolean, focusFirst = false, opener?: HTMLElement | null): void {
+    if (visible && opener) legendOpener = opener;
     legendVisible = visible;
     legend.hidden = !visible;
     legendToggle.setAttribute("aria-expanded", String(visible));
-    if (visible && focusFirst) {
-      legendButtons.find(button => !button.disabled)?.focus();
+    if (visible) {
+      if (focusFirst) legendButtons.find(button => !button.disabled)?.focus();
       return;
     }
-    if (!visible) {
-      const active = doc.activeElement;
-      if (activeState && active && legend.contains(active) && !legendToggle.disabled) legendToggle.focus();
+    const restore = activeState && legendOpener?.isConnected && !(legendOpener as HTMLButtonElement).disabled
+      ? legendOpener
+      : null;
+    legendOpener = null;
+    if (restore) {
+      restore.focus();
+      return;
     }
+    const active = doc.activeElement;
+    if (activeState && active && legend.contains(active) && !legendToggle.disabled) legendToggle.focus();
   }
 
   const allowFinalStepAsResult = mode === "derivation" && context.input.payload?.grading?.allowFinalStepAsResult !== false;
@@ -742,7 +678,8 @@ export async function mountAnswerEditor(container: HTMLElement, context: PluginQ
   });
   legendToggle.addEventListener("click", () => {
     if (!activeState) return;
-    setLegendVisible(!legendVisible, !legendVisible);
+    const opening = !legendVisible;
+    setLegendVisible(opening, opening, opening ? legendToggle : undefined);
   });
   layoutSelect.addEventListener("change", placeKeyboard);
 

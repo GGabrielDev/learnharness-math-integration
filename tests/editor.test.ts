@@ -124,11 +124,97 @@ test("Guide command palette navigates with arrows/Home/End, inserts at caret, an
   assert.equal(finalTextarea.value, "x=1\\frac{a}{b}");
   assert.equal(states.at(-1).value.latex, "x=1\\frac{a}{b}");
   assert.equal(doc.activeElement, finalTextarea);
+  // Closing after command insertion restores focus to the Guide toggle that opened the palette.
+  const escapeAfterInsert = pressKey("Escape");
+  assert.equal(escapeAfterInsert, "handled");
+  assert.equal(legend.hidden, true);
+  assert.equal(doc.activeElement, guideToggle);
+  guideToggle.click();
+  assert.equal(legend.hidden, false);
   buttons.at(-1)!.focus();
   const escape = pressKey("Escape");
   assert.equal(escape, "handled");
   assert.equal(legend.hidden, true);
   assert.equal(doc.activeElement, guideToggle);
+  handle.dispose();
+});
+
+test("Guide palette activates commands from real Enter and Space key events without double insertion", async () => {
+  const doc = createTestDocument();
+  const container = doc.createElement("div");
+  doc.body.append(container);
+  const { context, states } = mountContext({
+    answer: { status: "ready", value: { mode: "formula", latex: "x=1", confidence: 50 } },
+  });
+  const handle = await mountAnswerEditor(container as any, context as any, { useMathLive: false, keyboardLayout: "bottom" });
+  const pressKey = handle.handleKeyDown!;
+  const finalTextarea = container.querySelector("textarea")! as any;
+  finalTextarea.selectionStart = 3;
+  finalTextarea.selectionEnd = 3;
+  finalTextarea.focus();
+  const guideToggle = container.querySelectorAll("button").find(button => button.textContent === "Guide")!;
+  guideToggle.click();
+  const buttons = container.querySelectorAll(".lh-math-editor__legend-command");
+  assert.equal(doc.activeElement, buttons[0]);
+  const beforeEnter = states.length;
+  assert.equal(pressKey("Enter"), "handled");
+  assert.equal(finalTextarea.value, "x=1\\frac{a}{b}");
+  const afterEnter = states.length;
+  assert.ok(afterEnter > beforeEnter);
+  // A host-claimed Enter event must not produce a second native button activation.
+  const claimedEnter = new FakeEvent("keydown", { key: "Enter" });
+  claimedEnter.preventDefault();
+  buttons[0]!.dispatchEvent(claimedEnter);
+  assert.equal(finalTextarea.value, "x=1\\frac{a}{b}");
+  assert.equal(states.length, afterEnter);
+  // Native Space activation on a focused button activates once via keydown/keyup.
+  buttons[1]!.focus();
+  buttons[1]!.dispatchEvent(new FakeEvent("keydown", { key: " " }));
+  buttons[1]!.dispatchEvent(new FakeEvent("keyup", { key: " " }));
+  assert.equal(finalTextarea.value, "x=1\\frac{a}{b}x^2");
+  assert.ok(states.length > afterEnter);
+  handle.dispose();
+});
+
+test("Tab traversal includes open Guide commands and visible floating handle, excludes hidden ones", async () => {
+  const doc = createTestDocument();
+  const container = doc.createElement("div");
+  doc.body.append(container);
+  const { context } = mountContext();
+  const handle = await mountAnswerEditor(container as any, context as any, { useMathLive: false, keyboardLayout: "floating" });
+  const pressKey = handle.handleKeyDown!;
+  const finalTextarea = container.querySelector("textarea")! as any;
+  const guideToggle = container.querySelectorAll("button").find(button => button.textContent === "Guide")!;
+  const legend = container.querySelector(".lh-math-editor__legend")! as any;
+  const legendButtons = container.querySelectorAll(".lh-math-editor__legend-command");
+  const floating = doc.body.querySelector("[data-math-floating-handle]")! as any;
+  const keyboardHost = floating.parentElement as any;
+  const collectTabs = () => {
+    const visited: any[] = [];
+    finalTextarea.focus();
+    for (let index = 0; index < 60; index++) {
+      visited.push(doc.activeElement);
+      if (pressKey("Tab") !== "handled") break;
+    }
+    return visited;
+  };
+  // Closed palette + hidden handle: neither appears in Tab traversal.
+  let visited = collectTabs();
+  assert.equal(visited.some(node => legendButtons.includes(node)), false);
+  assert.equal(visited.includes(floating), false);
+  // Open palette includes every guide command button.
+  guideToggle.click();
+  visited = collectTabs();
+  for (const button of legendButtons) assert.equal(visited.includes(button), true, "open guide command is in Tab traversal");
+  assert.equal(visited.includes(floating), false);
+  // Visible floating keyboard handle is a Tab stop; hidden keyboard host excludes it.
+  keyboardHost.hidden = false;
+  visited = collectTabs();
+  assert.equal(visited.includes(floating), true, "visible floating handle is in Tab traversal");
+  keyboardHost.hidden = true;
+  visited = collectTabs();
+  assert.equal(visited.includes(floating), false, "hidden floating handle is not in Tab traversal");
+  legend.hidden = true;
   handle.dispose();
 });
 

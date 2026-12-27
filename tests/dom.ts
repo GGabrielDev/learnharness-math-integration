@@ -118,6 +118,7 @@ export class FakeElement {
   selectionStart: number | undefined;
   selectionEnd: number | undefined;
   selected = false;
+  private spaceActivation = false;
   options: FakeElement[] = [];
   _value: string | undefined;
 
@@ -393,6 +394,14 @@ export class FakeElement {
       }
       if (index > 0 && !event.bubbles) break;
       index++;
+    }
+    if (this.tagName === "BUTTON" && !event.defaultPrevented) {
+      if (event.type === "keydown" && event.key === "Enter") this.click();
+      else if (event.type === "keydown" && event.key === " ") this.spaceActivation = true;
+      else if (event.type === "keyup" && event.key === " " && this.spaceActivation) {
+        this.spaceActivation = false;
+        this.click();
+      }
     }
     event.currentTarget = null;
     return !event.defaultPrevented;
